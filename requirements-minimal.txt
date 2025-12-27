@@ -1,0 +1,35 @@
+# Minimal requirements for Baabuu Clothing E-commerce Platform
+# Python 3.11+ required
+
+# Core Django
+Django>=4.2.1,<5.0
+asgiref>=3.8.1
+sqlparse>=0.5.3
+
+# Database
+psycopg2-binary>=2.9.9
+
+# Image Processing
+Pillow>=9.5.0
+
+# HTTP Requests
+requests>=2.25.1
+urllib3>=1.26.6
+
+# Environment Variables
+python-dotenv>=1.0.0
+
+# Django Extensions
+django-allauth>=0.65.7
+django-cors-headers>=4.9.0
+djangorestframework>=3.16.1
+
+# Date/Time
+pytz>=2022.7.1
+python-dateutil>=2.8.2
+
+# Utilities
+certifi>=2025.6.15
+charset-normalizer>=2.0.6
+idna>=2.10
+
