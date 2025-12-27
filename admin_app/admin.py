@@ -12,21 +12,17 @@ class SubProductInline(admin.TabularInline):
     verbose_name_plural = "Product Variations"
     
     def image_preview(self, obj):
-        if obj.image:
-            # Handle both string URLs and ImageField
-            if isinstance(obj.image, str):
-                # Image is stored as a URL string
-                if obj.image.startswith('http'):
-                    image_url = obj.image
-                elif obj.image.startswith('images/'):
-                    image_url = f'https://images.prathmeshsoni.works/{obj.image}'
-                else:
-                    image_url = f'/media/{obj.image}'
-            else:
-                # Image is an ImageField object
-                image_url = obj.image.url
-            return format_html('<img src="{}" style="max-height: 50px; max-width: 100px;" />', image_url)
-        return "No image"
+        """Use the model's image_url property for consistent image handling."""
+        if obj.pk:  # Only show preview if object is saved
+            try:
+                image_url = obj.image_url
+                return format_html(
+                    '<img src="{}" style="max-height: 50px; max-width: 100px; object-fit: cover;" />',
+                    image_url
+                )
+            except Exception as e:
+                return f"Error: {str(e)}"
+        return "Save to preview"
     image_preview.short_description = "Preview"
 
 # Category Admin
@@ -71,21 +67,17 @@ class ProductAdmin(admin.ModelAdmin):
     readonly_fields = ['image_preview']
     
     def image_preview(self, obj):
-        if obj.image_id:
-            # Handle both string URLs and ImageField
-            if isinstance(obj.image_id, str):
-                # Image is stored as a URL string
-                if obj.image_id.startswith('http'):
-                    image_url = obj.image_id
-                elif obj.image_id.startswith('images/'):
-                    image_url = f'https://images.prathmeshsoni.works/{obj.image_id}'
-                else:
-                    image_url = f'/media/{obj.image_id}'
-            else:
-                # Image is an ImageField object
-                image_url = obj.image_id.url
-            return format_html('<img src="{}" style="max-height: 100px; max-width: 150px;" />', image_url)
-        return "No image"
+        """Use the model's image_url property for consistent image handling."""
+        if obj.pk:  # Only show preview if object is saved
+            try:
+                image_url = obj.image_url
+                return format_html(
+                    '<img src="{}" style="max-height: 100px; max-width: 150px; object-fit: cover;" />',
+                    image_url
+                )
+            except Exception as e:
+                return f"Error: {str(e)}"
+        return "Save to preview"
     image_preview.short_description = "Image Preview"
 
 # ProductSizeNColor Admin
@@ -135,21 +127,17 @@ class SubProductAdmin(admin.ModelAdmin):
     description_preview.short_description = "Description"
     
     def image_preview(self, obj):
-        if obj.image:
-            # Handle both string URLs and ImageField
-            if isinstance(obj.image, str):
-                # Image is stored as a URL string
-                if obj.image.startswith('http'):
-                    image_url = obj.image
-                elif obj.image.startswith('images/'):
-                    image_url = f'https://images.prathmeshsoni.works/{obj.image}'
-                else:
-                    image_url = f'/media/{obj.image}'
-            else:
-                # Image is an ImageField object
-                image_url = obj.image.url
-            return format_html('<img src="{}" style="max-height: 100px; max-width: 150px;" />', image_url)
-        return "No image"
+        """Use the model's image_url property for consistent image handling."""
+        if obj.pk:  # Only show preview if object is saved
+            try:
+                image_url = obj.image_url
+                return format_html(
+                    '<img src="{}" style="max-height: 100px; max-width: 150px; object-fit: cover;" />',
+                    image_url
+                )
+            except Exception as e:
+                return format_html('<span style="color: red;">Error: {}</span>', str(e))
+        return "Save to preview"
     image_preview.short_description = "Image Preview"
     
     def get_stock_quantity(self, obj):

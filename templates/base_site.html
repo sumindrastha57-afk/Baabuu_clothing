@@ -3,7 +3,11 @@
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} Login | Baabuu Clothing {% endblock %}
 
 {% block branding %}
-<h1 id="site-name"><a href="{% url 'admin:index' %}" style="margin-right: 10px; ">Styelx Admin Login</a></h1>
+<h1 id="site-name">
+  <a href="{% url 'admin_dashboard' %}" style="margin-right: 10px; ">
+    Baabuu Clothing Admin Login
+  </a>
+</h1>
 {% if user.is_anonymous %}
   {% include "admin/color_theme_toggle.html" %}
 {% endif %}

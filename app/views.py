@@ -544,10 +544,18 @@ def addcart(request, id):
                     
                     # Check stock quantity
                     try:
-                        stock_quantity = check_stock(product_id, cart_size, cart_color)
-                        print(f'Stock Quantity: {stock_quantity}')
+                        # Get the Product object for check_stock function
+                        product_obj = Product.objects.get(id=product_id)
+                        stock_quantity = check_stock(product_obj, cart_size, cart_color)
+                        print(f'Stock Quantity: {stock_quantity}, Size: {cart_size}, Color: {cart_color}')
+                    except Product.DoesNotExist:
+                        print(f'Product not found: {product_id}')
+                        messages.error(request, 'Product not found. Please try again.')
+                        return redirect('show_product', id=subproduct_id)
                     except Exception as e:
                         print(f'Error checking stock: {str(e)}')
+                        import traceback
+                        traceback.print_exc()
                         messages.error(request, 'Error checking product availability. Please try again.')
                         return redirect('show_product', id=subproduct_id)
 
@@ -563,7 +571,7 @@ def addcart(request, id):
                                 cart_obj.quantity += requested_qty
                                 cart_obj.save()
                                 print(f"Cart updated - User ID: {user.id}, Cart ID: {cart_obj.id}, New Qty: {cart_obj.quantity}")
-                                messages.success(request, f'Item added to cart! ({cart_obj.quantity} in cart)')
+                                # Don't show Django message - SweetAlert handles it on frontend
                             else:
                                 messages.error(request, f'Only {stock_quantity} items available in stock. Cannot add more.')
                         else:
@@ -573,7 +581,7 @@ def addcart(request, id):
                                 cart_obj = Cart.objects.create(uname=user, subproduct=subproduct, quantity=cart_quantity, size=cart_size, color=cart_color)
                                 cart_obj.save()
                                 print(f"Cart created - User ID: {user.id}, Cart ID: {cart_obj.id}, Product: {subproduct.id}, Size: {cart_size}, Color: {cart_color}, Qty: {cart_quantity}")
-                                messages.success(request, 'Item added to cart successfully!')
+                                # Don't show Django message - SweetAlert handles it on frontend
                             else:
                                 messages.error(request, f'Only {stock_quantity} items available in stock.')
                     else:
@@ -620,6 +628,88 @@ def addcart(request, id):
             
     return redirect('home')
 
+
+def buy_now(request, id):
+    """
+    Buy Now functionality - adds item to cart and redirects directly to checkout
+    """
+    if 'user' not in request.session:
+        return redirect('login')
+    
+    if request.method == 'POST':
+        user_id = request.session.get('user')
+        subproduct_id = id
+        
+        try:
+            user = User.objects.get(pk=user_id)
+        except User.DoesNotExist:
+            messages.error(request, 'User session expired. Please login again.')
+            return redirect('login')
+        
+        try:
+            quantity = request.POST.get('quantity', '1')
+            subproduct = SubProduct.objects.get(pk=subproduct_id)
+            cart_size = request.POST.get('selected_size')
+            cart_color = request.POST.get('selected_color')
+            product_id = request.POST.get('product_id')
+            
+            # Check if size and color are provided
+            if not cart_size or not cart_color:
+                messages.error(request, 'Please select both size and color before buying.')
+                return redirect('show_product', id=subproduct_id)
+            
+            # Check stock quantity
+            try:
+                product_obj = Product.objects.get(id=product_id)
+                stock_quantity = check_stock(product_obj, cart_size, cart_color)
+                print(f'Buy Now - Stock Quantity: {stock_quantity}, Size: {cart_size}, Color: {cart_color}')
+            except Product.DoesNotExist:
+                messages.error(request, 'Product not found. Please try again.')
+                return redirect('show_product', id=subproduct_id)
+            except Exception as e:
+                print(f'Error checking stock: {str(e)}')
+                messages.error(request, 'Error checking product availability. Please try again.')
+                return redirect('show_product', id=subproduct_id)
+            
+            if stock_quantity and stock_quantity > 0:
+                cart_quantity = int(quantity) if quantity else 1
+                
+                # Check if requested quantity is available
+                if cart_quantity > stock_quantity:
+                    messages.error(request, f'Only {stock_quantity} items available in stock.')
+                    return redirect('show_product', id=subproduct_id)
+                
+                # Clear existing cart items (Buy Now replaces cart with single item)
+                Cart.objects.filter(uname=user).delete()
+                
+                # Add the selected item to cart
+                cart_obj = Cart.objects.create(
+                    uname=user, 
+                    subproduct=subproduct, 
+                    quantity=cart_quantity, 
+                    size=cart_size, 
+                    color=cart_color
+                )
+                cart_obj.save()
+                
+                print(f"Buy Now - Cart created - User ID: {user.id}, Cart ID: {cart_obj.id}, Product: {subproduct.id}, Size: {cart_size}, Color: {cart_color}, Qty: {cart_quantity}")
+                
+                # Redirect directly to checkout
+                return redirect('checkout')
+            else:
+                messages.error(request, 'This product is currently out of stock. Please select a different size or color.')
+                
+        except SubProduct.DoesNotExist:
+            messages.error(request, 'Product not found.')
+        except Exception as e:
+            print(f'Error in buy_now: {str(e)}')
+            import traceback
+            traceback.print_exc()
+            messages.error(request, 'An error occurred. Please try again.')
+        
+        return redirect('show_product', id=subproduct_id)
+    
+    return redirect('home')
 
 
 def removecart(request,id):
@@ -794,8 +884,17 @@ def checkout(request):
     if 'user' not in request.session:
         return redirect('login')
 
+    # Get user directly from session to avoid KeyError when check_user
+    # returns context without 'user' (e.g. in some edge cases)
+    user_id = request.session.get('user')
+    try:
+        user = User.objects.get(pk=user_id)
+    except User.DoesNotExist:
+        messages.error(request, 'Your session has expired. Please log in again.')
+        return redirect('login')
+
+    # Still build user_info for template context (cart count, name, etc.)
     user_info = check_user(request)
-    user = User.objects.get(pk=user_info['user'].id)
     cart_obj = Cart.objects.filter(uname=user)
 
     currency_type = request.session.get('currency', '') or 'USD'

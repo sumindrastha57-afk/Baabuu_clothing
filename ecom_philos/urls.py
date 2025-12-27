@@ -97,6 +97,7 @@ urlpatterns = [
     path('search/', search, name='search'),
     path('cart/', cart, name='cart'),
     path('addcart/<int:id>', addcart, name='addcart'),
+    path('buy_now/<int:id>', buy_now, name='buy_now'),
     path('get_colors/', get_colors , name='get_colors'),
     path('removecart/<int:id>', removecart, name='removecart'),
     path('updatecart/', updatecart, name='updatecart'),

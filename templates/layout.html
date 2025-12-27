@@ -61,12 +61,20 @@
     <div class="wraper">
         <!-- Messages -->
         {% if messages %}
-            <div class="container mt-3">
+            <div class="container mt-3" id="django-messages" style="position: relative; z-index: 9999;">
                 {% for message in messages %}
-                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert" style="margin-bottom: 10px;">
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
+                    {% comment %} Hide success messages related to cart - SweetAlert handles those {% endcomment %}
+                    {% if message.tags != 'success' %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert" style="margin-bottom: 10px;">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% elif 'cart' not in message|lower and 'added' not in message|lower %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert" style="margin-bottom: 10px;">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endif %}
                 {% endfor %}
             </div>
         {% endif %}
@@ -420,6 +428,38 @@
 {% load static %}
 <!-- Include Chat Widget -->
 {% include 'chat_widget.html' %}
+
+<!-- Global Image Error Handler -->
+<script>
+    // Handle broken product images globally
+    document.addEventListener('DOMContentLoaded', function() {
+        var placeholderImage = '{% static "img/empty_cart.png" %}';
+        
+        // Set up error handler for all images
+        var images = document.querySelectorAll('img');
+        images.forEach(function(img) {
+            // Only handle product images, not icons/logos
+            if (img.src && (img.src.includes('image') || img.src.includes('product') || img.src.includes('media'))) {
+                img.addEventListener('error', function() {
+                    if (this.src !== placeholderImage) {
+                        this.src = placeholderImage;
+                        this.style.objectFit = 'cover';
+                    }
+                });
+                
+                // Pre-check if image loads
+                var testImg = new Image();
+                testImg.onerror = function() {
+                    if (img.src !== placeholderImage && !img.src.includes('empty_cart')) {
+                        img.src = placeholderImage;
+                        img.style.objectFit = 'cover';
+                    }
+                };
+                testImg.src = img.src;
+            }
+        });
+    });
+</script>
 
 </body>
 </html>

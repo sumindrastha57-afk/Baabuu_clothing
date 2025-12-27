@@ -36,7 +36,10 @@
                             <div class="product-image-slider product-image-gallery" id="product-image-gallery" data-pswp-uid="3">
                                 <div class="item">
                                     <a class="product-gallery-item" href="" data-size="" data-med="" data-med-size="">
-                                    <img src="{{ product.image_url }}?v={{ product.updated_at|date:'U' }}" alt="{{ product.product.name }}" />
+                                    <img src="{{ product.image_url }}?v={{ product.updated_at|date:'U' }}" 
+                                         alt="{{ product.product.name }}" 
+                                         onerror="this.onerror=null; this.src='{% static 'img/empty_cart.png' %}';"
+                                         style="width: 100%; height: auto; object-fit: cover;" />
                                     </a>
                                 </div>
 
@@ -104,11 +107,11 @@
                                     </div>
                                 </form>
                             </div>
-                            <form id="form" class="single-variation-wrap" action="{% url "addcart" product.id%}" method="post"  onsubmit="return validateSizeAndStock()">
+                            <form id="add-to-cart-form" class="single-variation-wrap" action="{% url "addcart" product.id%}" method="post">
                                 {% csrf_token %}
                                 <div class="product-quantity">
                                     <span data-value="+" class="quantity-btn quantityPlus"></span>
-                                    <input class="quantity input-lg" step="1"  name="quantity" value="1" title="Quantity" type="number" />
+                                    <input class="quantity input-lg" step="1"  name="quantity" value="1" title="Quantity" type="number" min="1" />
                                     <span data-value="-" class="quantity-btn quantityMinus"></span>
                                 </div>
                                 <input type="hidden" name="selected_color" id="selected_color" value="">
@@ -116,7 +119,7 @@
                                 <input type="hidden" name="stock_quantity" id="stock_quantity" value="">
                                 <input type="hidden" name="product_id" value="{{ product.product.id }}">
                                 <button type="submit" name="addcart" id="addcart" class="btn btn-lg btn-black"><i class="fa fa-shopping-bag" aria-hidden="true"></i>Add to cart</button>
-                                <button type="submit" class="btn btn-lg btn-color "><i class="fa fa-shopping-bag" aria-hidden="true"></i>Buy now</button>
+                                <button type="button" class="btn btn-lg btn-color" onclick="handleBuyNow()"><i class="fa fa-shopping-bag" aria-hidden="true"></i>Buy now</button>
                             </form>
                             
                             <div class="single-add-to-wrap ">
@@ -139,7 +142,7 @@
                 
                 var selectedSize = $("#select-size").val();
                 $("#selected_size").val(selectedSize);
-                var product_id = {{ product.product_id }};
+                var product_id = {{ product.product.id }};
                 var selectedColor = $("#select-color").val();
                 $("#selected_color").val(selectedColor);
             
@@ -149,20 +152,33 @@
 
                         url: '/get_available_colors/',
                         method: 'POST',
-                        data: { 'product_id': product_id, 'selected_size': selectedSize },
+                        data: { 
+                            'product_id': product_id, 
+                            'selected_size': selectedSize,
+                            'csrfmiddlewaretoken': $('[name=csrfmiddlewaretoken]').val()
+                        },
                         success: function (data) {
                             var t = data.list;
-                            $('#select-color').html('');
+                            $('#select-color').html('<option value="">Select Color</option>');
                             $('.list:eq(1)').html('');
-                            for (var i = 0; i < t.length; i++) {
-
-                                var y =['<li data-value="', t[i].name, '" class="option">', t[i].name, '</li>'].join('');
-                                //<li data-value="M" class="option">M</li>
-                                var x = ['<option value="', t[i].name, '">', t[i].name, '</option>'].join('');
-                                $('#select-color').append(x);
-                                $('.list:eq(1)').append(y);
+                            
+                            if (t.length === 0) {
+                                $('#select-color').append('<option value="">No colors available</option>');
+                            } else {
+                                for (var i = 0; i < t.length; i++) {
+                                    var y = ['<li data-value="', t[i].name, '" class="option">', t[i].name, '</li>'].join('');
+                                    var x = ['<option value="', t[i].name, '">', t[i].name, '</option>'].join('');
+                                    $('#select-color').append(x);
+                                    $('.list:eq(1)').append(y);
+                                }
                             }
                             
+                            // Reset selected color when size changes
+                            $("#selected_color").val('');
+                        },
+                        error: function(xhr, status, error) {
+                            console.error('Error loading colors:', error);
+                            $('#select-color').html('<option value="">Error loading colors</option>');
                         }
                     });
             }     
@@ -179,42 +195,227 @@
             }
             
             
-                function validateSizeAndStock() {
+                // Handle form submission with proper validation
+                $(document).ready(function() {
+                    $('#add-to-cart-form').on('submit', function(e) {
+                        e.preventDefault(); // Prevent default form submission
+                        
+                        var selectedSize = $("#select-size").val();
+                        var selectedColor = $("#select-color").val();
+                        var product_id = {{ product.product.id }};
+                        
+                        // Validate size and color selection
+                        if (!selectedSize || !selectedColor) {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Selection Required',
+                                text: 'Please select both size and color before adding to cart.',
+                                showConfirmButton: true,
+                                confirmButtonColor: '#3085d6'
+                            });
+                            return false;
+                        }
+                        
+                        // Update hidden fields
+                        $("#selected_size").val(selectedSize);
+                        $("#selected_color").val(selectedColor);
+                        
+                        // Check stock quantity via AJAX
+                        $.ajax({
+                            url: '/check_stock_quantity/',
+                            method: 'POST',
+                            data: { 
+                                'product_id': product_id, 
+                                'selected_size': selectedSize, 
+                                'selected_color': selectedColor,
+                                'csrfmiddlewaretoken': $('[name=csrfmiddlewaretoken]').val()
+                            },
+                            success: function (data) {
+                                var stock_quantity = parseInt(data.stock_quantity) || 0;
+                                var quantity = parseInt($(".quantity").val()) || 1;
+                                
+                                if (stock_quantity <= 0) {
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Out of Stock',
+                                        text: 'This product is currently out of stock for the selected size and color.',
+                                        showConfirmButton: true
+                                    });
+                                    return false;
+                                }
+                                
+                                if (stock_quantity < quantity) {
+                                    Swal.fire({
+                                        icon: 'warning',
+                                        title: 'Insufficient Stock',
+                                        text: 'Only ' + stock_quantity + ' item(s) available in stock.',
+                                        showConfirmButton: true
+                                    });
+                                    return false;
+                                }
+                                
+                                // Stock is available, submit the form
+                                $("#stock_quantity").val(stock_quantity);
+                                
+                                // Ensure hidden fields are set before submission
+                                $("#selected_size").val(selectedSize);
+                                $("#selected_color").val(selectedColor);
+                                
+                                console.log('Submitting form with:', {
+                                    size: selectedSize,
+                                    color: selectedColor,
+                                    quantity: $(".quantity").val(),
+                                    stock: stock_quantity
+                                });
+                                
+                                // Show success message before submitting
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Success!',
+                                    text: 'Item added to cart successfully!',
+                                    showConfirmButton: true,
+                                    confirmButtonColor: '#3085d6',
+                                    timer: 2000,
+                                    timerProgressBar: true
+                                }).then(() => {
+                                    // Submit the form after showing message
+                                    console.log('Form submitting now...');
+                                    $('#add-to-cart-form')[0].submit();
+                                });
+                                
+                                return false; // Prevent immediate form submission
+                            },
+                            error: function(xhr, status, error) {
+                                console.error('Error checking stock:', error);
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: 'Unable to check stock availability. Please try again.',
+                                    showConfirmButton: true
+                                });
+                            }
+                        });
+                        
+                        return false; // Always return false since we handle submission manually
+                    });
+                });
+                
+                function handleBuyNow() {
                     var selectedSize = $("#select-size").val();
                     var selectedColor = $("#select-color").val();
                     var product_id = {{ product.product.id }};
-                    if (selectedSize == "" || selectedColor == "") {
+                    var quantity = parseInt($(".quantity").val()) || 1;
+                    
+                    // Validate size and color selection
+                    if (!selectedSize || !selectedColor) {
                         Swal.fire({
                             icon: 'error',
-                            title: 'Please select size and color',
-                            showConfirmButton: false,
-                            timer: 2500
+                            title: 'Selection Required',
+                            text: 'Please select both size and color before buying.',
+                            showConfirmButton: true,
+                            confirmButtonColor: '#3085d6'
                         });
-                        return false;
+                        return;
                     }
-                    else
-                    {
-
                     
-
+                    // Update hidden fields
+                    $("#selected_size").val(selectedSize);
+                    $("#selected_color").val(selectedColor);
+                    
+                    // Check stock quantity via AJAX
                     $.ajax({
-                        url:'/check_stock_quantity/',
+                        url: '/check_stock_quantity/',
                         method: 'POST',
-                        data: { 'product_id': product_id, 'selected_size': selectedSize, 'selected_color': selectedColor },
+                        data: { 
+                            'product_id': product_id, 
+                            'selected_size': selectedSize, 
+                            'selected_color': selectedColor,
+                            'csrfmiddlewaretoken': $('[name=csrfmiddlewaretoken]').val()
+                        },
                         success: function (data) {
-                            var stock_quantity = data.stock_quantity;
-                            var quantity = $(".quantity").val();
-                            if (stock_quantity < quantity) {
-                                alert("Stock not available");
-                            } else {
-                                showSuccessMessage();
-                                return true;
+                            var stock_quantity = parseInt(data.stock_quantity) || 0;
+                            
+                            if (stock_quantity <= 0) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Out of Stock',
+                                    text: 'This product is currently out of stock for the selected size and color.',
+                                    showConfirmButton: true
+                                });
+                                return false;
                             }
+                            
+                            if (stock_quantity < quantity) {
+                                Swal.fire({
+                                    icon: 'warning',
+                                    title: 'Insufficient Stock',
+                                    text: 'Only ' + stock_quantity + ' item(s) available in stock.',
+                                    showConfirmButton: true
+                                });
+                                return false;
+                            }
+                            
+                            // Stock is available, proceed with Buy Now
+                            Swal.fire({
+                                icon: 'info',
+                                title: 'Processing...',
+                                text: 'Redirecting to checkout...',
+                                showConfirmButton: false,
+                                allowOutsideClick: false,
+                                didOpen: () => {
+                                    Swal.showLoading();
+                                }
+                            });
+                            
+                            // Create a form and submit it to buy_now endpoint
+                            var form = $('<form>', {
+                                'method': 'POST',
+                                'action': '{% url "buy_now" product.id %}'
+                            });
+                            
+                            form.append($('<input>', {
+                                'type': 'hidden',
+                                'name': 'csrfmiddlewaretoken',
+                                'value': $('[name=csrfmiddlewaretoken]').val()
+                            }));
+                            
+                            form.append($('<input>', {
+                                'type': 'hidden',
+                                'name': 'quantity',
+                                'value': quantity
+                            }));
+                            
+                            form.append($('<input>', {
+                                'type': 'hidden',
+                                'name': 'selected_size',
+                                'value': selectedSize
+                            }));
+                            
+                            form.append($('<input>', {
+                                'type': 'hidden',
+                                'name': 'selected_color',
+                                'value': selectedColor
+                            }));
+                            
+                            form.append($('<input>', {
+                                'type': 'hidden',
+                                'name': 'product_id',
+                                'value': product_id
+                            }));
+                            
+                            $('body').append(form);
+                            form.submit();
+                        },
+                        error: function(xhr, status, error) {
+                            console.error('Error checking stock:', error);
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: 'Unable to check stock availability. Please try again.',
+                                showConfirmButton: true
+                            });
                         }
-                    })
-                }
-                    
-                    
+                    });
                 }
                 
 
@@ -240,6 +441,20 @@
         <!-- Include SweetAlert CSS and JS -->
             <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@10">
             <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
+
+        <script>
+            // Hide Django success messages related to cart on page load
+            $(document).ready(function() {
+                $('#django-messages .alert-success').each(function() {
+                    var messageText = $(this).text().toLowerCase();
+                    if (messageText.includes('cart') || messageText.includes('added')) {
+                        $(this).fadeOut(300, function() {
+                            $(this).remove();
+                        });
+                    }
+                });
+            });
+        </script>
 
     </div>
 </div>

@@ -120,28 +120,29 @@ def add_product(request):
                 messages.error(request, f'Error reading image file: {str(e)}')
                 return redirect('add_product')
             
-            # Upload image to external server
+            # Try external upload first; fall back to local ImageField save if it fails
+            image_url = ''
             url = save_img_to_another_server(images, image_content)
-            
-            if not url or url.strip() == '':
-                messages.error(request, 'Failed to upload image. Please try again.')
-                return redirect('add_product')
-
-            # Ensure the URL is stored correctly
-            # If the server returns a full URL, use it; otherwise prepend the base URL
-            if not url.startswith('http'):
-                # If it's a relative path starting with images/, prepend the server URL
-                if url.startswith('images/'):
-                    image_url = f'https://images.prathmeshsoni.works/{url}'
+            if url and url.strip():
+                # Ensure the URL is stored correctly
+                if not url.startswith('http'):
+                    if url.startswith('images/'):
+                        image_url = f'https://images.prathmeshsoni.works/{url}'
+                    else:
+                        image_url = url
                 else:
                     image_url = url
-            else:
-                image_url = url
-
-            subproduct_obj = SubProduct.objects.create(product_id=product, description=description, image=image_url)
+            subproduct_obj = SubProduct.objects.create(
+                product_id=product,
+                description=description,
+                image=image_url if image_url else images  # fallback to local file
+            )
             subproduct_obj.product_size_color.set(productsize)
             subproduct_obj.save()
-            messages.success(request, f'Product added successfully! Image URL: {image_url[:50]}...')
+            if image_url:
+                messages.success(request, f'Product added successfully! Image URL: {image_url[:80]}...')
+            else:
+                messages.success(request, 'Product added successfully with locally stored image.')
         elif 'size_form' in request.POST:
             product = request.POST.get('product')
             size = request.POST.get('sizes')
@@ -234,44 +235,41 @@ def edit_product(request, id):
                     for chunk in image.chunks():
                         image_content += chunk
                 
-                # Upload image to server
+                # Upload image to server; fall back to local if it fails
                 url = save_img_to_another_server(image, image_content)
-                
-                # Only update image if upload was successful
-                if url and url.strip() and url != '':
-                    # Ensure the URL is stored correctly
-                    # If the server returns a full URL, use it; otherwise prepend the base URL
+                image_url = ''
+                if url and url.strip():
                     if not url.startswith('http'):
-                        # If it's a relative path starting with images/, prepend the server URL
                         if url.startswith('images/'):
                             image_url = f'https://images.prathmeshsoni.works/{url}'
                         else:
                             image_url = url
                     else:
                         image_url = url
-                    
-                    old_image = product.image
-                    product.image = image_url
-                    # Force update the updated_at timestamp for cache-busting
-                    from django.utils import timezone
-                    product.updated_at = timezone.now()
-                    product.save()
-                    product.refresh_from_db()
-                    
-                    # Verify the save
-                    verify_product = SubProduct.objects.get(id=product.id)
-                    print(f"Image updated in edit_product for product {product.id}:")
-                    print(f"  Old URL: {old_image}")
-                    print(f"  New URL: {verify_product.image}")
-                    print(f"  Updated at: {verify_product.updated_at}")
-                    print(f"  Verification: URLs match = {verify_product.image == image_url}")
-                    
-                    image_updated = True
-                    image_url_saved = image_url
-                    messages.success(request, 'Product image updated successfully!')
+                
+                old_image = product.image
+                # If external upload failed, store locally via ImageField
+                product.image = image_url if image_url else image
+                from django.utils import timezone
+                product.updated_at = timezone.now()
+                product.save()
+                product.refresh_from_db()
+                
+                # Verify the save
+                verify_product = SubProduct.objects.get(id=product.id)
+                print(f"Image updated in edit_product for product {product.id}:")
+                print(f"  Old URL: {old_image}")
+                print(f"  New URL: {verify_product.image}")
+                print(f"  Updated at: {verify_product.updated_at}")
+                print(f"  Verification: URLs match = {verify_product.image == (image_url if image_url else verify_product.image)}")
+                
+                image_updated = True
+                image_url_saved = image_url if image_url else str(product.image)
+                messages.success(request, 'Product image updated successfully!')
+                if image_url:
                     messages.info(request, f'New image URL: {image_url[:80]}...')
                 else:
-                    messages.warning(request, 'Image upload failed. Please try again or keep existing image.')
+                    messages.info(request, 'Image saved locally.')
             except Exception as e:
                 import traceback
                 print(f"Error uploading image: {str(e)}")
@@ -382,61 +380,44 @@ def edit_quantity(request,id):
                     messages.error(request, 'Error reading image file')
                     return redirect('edit_quantity', id=id)
                 
-                # Upload image to external server
+                # Upload image to external server; fall back to local save if it fails
                 url = save_img_to_another_server(image, image_content)
-                
-                # Only update image if upload was successful
-                if url and url.strip() and url != '':
-                    old_image = product.image
-                    # Ensure the URL is stored correctly
+                image_url = ''
+                if url and url.strip():
                     # If the server returns a full URL, use it; otherwise prepend the base URL
                     if not url.startswith('http'):
-                        # If it's a relative path starting with images/, prepend the server URL
                         if url.startswith('images/'):
                             image_url = f'https://images.prathmeshsoni.works/{url}'
                         else:
                             image_url = url
                     else:
                         image_url = url
-                    
-                    # Update the product image
-                    from django.utils import timezone
-                    product.image = image_url
-                    # Force update the updated_at timestamp for cache-busting
-                    product.updated_at = timezone.now()
-                    
-                    # Save the product explicitly with update_fields to ensure it's saved
-                    product.save(update_fields=['image', 'updated_at'])
-                    
-                    # Force refresh to ensure it's persisted
-                    product.refresh_from_db()
-                    
-                    # Verify the save immediately
-                    verify_product = SubProduct.objects.get(id=product.id)
-                    print(f"Image updated for product {product.id}:")
-                    print(f"  Old URL: {old_image}")
-                    print(f"  New URL saved: {image_url}")
-                    print(f"  New URL in DB: {verify_product.image}")
-                    print(f"  Updated at: {verify_product.updated_at}")
-                    print(f"  Verification: URLs match = {verify_product.image == image_url}")
-                    
-                    # Double-check: if the save didn't work, try again
-                    if verify_product.image != image_url:
-                        print(f"WARNING: Image URL mismatch! Retrying save...")
-                        product.image = image_url
-                        product.updated_at = timezone.now()
-                        product.save()
-                        product.refresh_from_db()
-                        verify_product = SubProduct.objects.get(id=product.id)
-                        print(f"After retry - New URL in DB: {verify_product.image}")
-                    
-                    image_uploaded = True
+                
+                old_image = product.image
+                # Update the product image (use local file if external upload failed)
+                from django.utils import timezone
+                product.image = image_url if image_url else image
+                product.updated_at = timezone.now()
+                
+                # Save the product explicitly with update_fields to ensure it's saved
+                product.save(update_fields=['image', 'updated_at'])
+                
+                # Force refresh to ensure it's persisted
+                product.refresh_from_db()
+                
+                # Verify the save immediately
+                verify_product = SubProduct.objects.get(id=product.id)
+                print(f"Image updated for product {product.id}:")
+                print(f"  Old URL: {old_image}")
+                print(f"  New image saved: {verify_product.image}")
+                print(f"  Updated at: {verify_product.updated_at}")
+                
+                image_uploaded = True
+                if image_url:
                     messages.success(request, f'Product image updated successfully!')
                     messages.info(request, f'New image URL: {image_url[:80]}...')
                 else:
-                    print(f"Image upload failed for product {product.id}: Empty URL returned")
-                    print(f"Server response URL: {url if url else 'None'}")
-                    messages.warning(request, 'Image upload failed. Please try again or keep existing image.')
+                    messages.success(request, 'Product image updated successfully (stored locally).')
             except Exception as e:
                 import traceback
                 print(f"Error uploading image: {str(e)}")
