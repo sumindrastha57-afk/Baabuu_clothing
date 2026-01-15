@@ -66,10 +66,10 @@
                             </div>
                             <div class="product-price">
                                 <span><span class="product-price-sign"></span><span class="product-price-text">
-                                    {% if 'USD' in request.session.currency %}
+                                    {% if 'EUR' in request.session.currency %}
                                         $ {{ product.product.price_usd|floatformat:2 }}
                                     {% else %}
-                                        Rs {{ product.product.price_usd|floatformat:2 }}
+                                        £ {{ product.product.price_usd|floatformat:2 }}
                                     {% endif %}</span></span>
                                                         </div>
                             <p class="product-description">
@@ -107,7 +107,7 @@
                                     </div>
                                 </form>
                             </div>
-                            <form id="add-to-cart-form" class="single-variation-wrap" action="{% url "addcart" product.id%}" method="post">
+                            <form id="add-to-cart-form" class="single-variation-wrap" action="{% url 'addcart' product.id %}" method="post">
                                 {% csrf_token %}
                                 <div class="product-quantity">
                                     <span data-value="+" class="quantity-btn quantityPlus"></span>
@@ -165,12 +165,12 @@
                             if (t.length === 0) {
                                 $('#select-color').append('<option value="">No colors available</option>');
                             } else {
-                                for (var i = 0; i < t.length; i++) {
+                            for (var i = 0; i < t.length; i++) {
                                     var y = ['<li data-value="', t[i].name, '" class="option">', t[i].name, '</li>'].join('');
-                                    var x = ['<option value="', t[i].name, '">', t[i].name, '</option>'].join('');
-                                    $('#select-color').append(x);
-                                    $('.list:eq(1)').append(y);
-                                }
+                                var x = ['<option value="', t[i].name, '">', t[i].name, '</option>'].join('');
+                                $('#select-color').append(x);
+                                $('.list:eq(1)').append(y);
+                            }
                             }
                             
                             // Reset selected color when size changes
@@ -268,22 +268,117 @@
                                     stock: stock_quantity
                                 });
                                 
-                                // Show success message before submitting
-                                Swal.fire({
-                                    icon: 'success',
-                                    title: 'Success!',
-                                    text: 'Item added to cart successfully!',
-                                    showConfirmButton: true,
-                                    confirmButtonColor: '#3085d6',
-                                    timer: 2000,
-                                    timerProgressBar: true
-                                }).then(() => {
-                                    // Submit the form after showing message
-                                    console.log('Form submitting now...');
-                                    $('#add-to-cart-form')[0].submit();
+                                // Submit the form via AJAX
+                                console.log('Submitting form...');
+                                var form = $('#add-to-cart-form')[0];
+                                var formData = new FormData(form);
+                                
+                                // Submit via AJAX to handle the response
+                                $.ajax({
+                                    url: form.action,
+                                    method: 'POST',
+                                    data: formData,
+                                    processData: false,
+                                    contentType: false,
+                                    headers: {
+                                        'X-Requested-With': 'XMLHttpRequest'
+                                    },
+                                    success: function(response, textStatus, xhr) {
+                                        console.log('Add to cart response:', response);
+                                        console.log('Response type:', typeof response);
+                                        console.log('Content-Type:', xhr.getResponseHeader('Content-Type'));
+                                        
+                                        // Handle both JSON and HTML responses
+                                        var jsonResponse = response;
+                                        
+                                        // If response is already an object, use it directly
+                                        if (typeof response === 'object' && response !== null) {
+                                            jsonResponse = response;
+                                        } else if (typeof response === 'string') {
+                                            try {
+                                                jsonResponse = JSON.parse(response);
+                                            } catch(e) {
+                                                console.error('Failed to parse JSON response:', e);
+                                                // If it's HTML (redirect response), show generic success
+                                                Swal.fire({
+                                                    icon: 'success',
+                                                    title: 'Success!',
+                                                    text: 'Item added to cart successfully!',
+                                                    showConfirmButton: true,
+                                                    confirmButtonColor: '#3085d6',
+                                                    timer: 2000,
+                                                    timerProgressBar: true
+                                                }).then(() => {
+                                                    window.location.reload();
+                                                });
+                                                return;
+                                            }
+                                        }
+                                        
+                                        if (jsonResponse && jsonResponse.success) {
+                                            // Show success message
+                                            Swal.fire({
+                                                icon: 'success',
+                                                title: 'Success!',
+                                                text: jsonResponse.message || 'Item added to cart successfully!',
+                                                showConfirmButton: true,
+                                                confirmButtonColor: '#3085d6',
+                                                timer: 2000,
+                                                timerProgressBar: true
+                                            }).then(() => {
+                                                // Reload page to show updated cart
+                                                window.location.reload();
+                                            });
+                                        } else {
+                                            Swal.fire({
+                                                icon: 'error',
+                                                title: 'Error',
+                                                text: (jsonResponse && jsonResponse.error) || 'Failed to add item to cart.',
+                                                showConfirmButton: true
+                                            });
+                                        }
+                                    },
+                                    error: function(xhr, status, error) {
+                                        console.error('Add to cart AJAX error:', {
+                                            status: status,
+                                            error: error,
+                                            statusCode: xhr.status,
+                                            responseText: xhr.responseText
+                                        });
+                                        
+                                        var errorMsg = 'Failed to add item to cart. Please try again.';
+                                        
+                                        // Try to parse error response
+                                        if (xhr.responseText) {
+                                            try {
+                                                var errorResponse = JSON.parse(xhr.responseText);
+                                                if (errorResponse.error) {
+                                                    errorMsg = errorResponse.error;
+                                                } else if (errorResponse.message) {
+                                                    errorMsg = errorResponse.message;
+                                                }
+                                            } catch(e) {
+                                                // If response is not JSON, check if it's an HTML error page
+                                                if (xhr.status === 500) {
+                                                    errorMsg = 'Server error. Please try again later.';
+                                                } else if (xhr.status === 403) {
+                                                    errorMsg = 'Session expired. Please login again.';
+                                                } else if (xhr.status === 404) {
+                                                    errorMsg = 'Page not found. Please refresh and try again.';
+                                                }
+                                            }
+                                        }
+                                        
+                                        Swal.fire({
+                                            icon: 'error',
+                                            title: 'Error',
+                                            text: errorMsg,
+                                            showConfirmButton: true
+                                        });
+                                    }
                                 });
                                 
-                                return false; // Prevent immediate form submission
+                                return false; // Prevent default form submission
                             },
                             error: function(xhr, status, error) {
                                 console.error('Error checking stock:', error);

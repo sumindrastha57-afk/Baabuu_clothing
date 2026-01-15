@@ -127,7 +127,20 @@
     </style>
 </head>
 <body>
-    <h1>Order History</h1>
+        <h1>Order History</h1>
+        {% if messages %}
+            {% for message in messages %}
+                {% if message.tags == 'success' %}
+                    <div style="background-color: #d4edda; color: #155724; padding: 15px; border-radius: 5px; margin: 20px auto; max-width: 800px; border: 1px solid #c3e6cb; text-align: center;">
+                        <strong>✓ {{ message }}</strong>
+                    </div>
+                {% elif message.tags == 'error' %}
+                    <div style="background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px; margin: 20px auto; max-width: 800px; border: 1px solid #f5c6cb; text-align: center;">
+                        <strong>✗ {{ message }}</strong>
+                    </div>
+                {% endif %}
+            {% endfor %}
+        {% endif %}
 
     {% if orders %}
     <ul class="outerul">
@@ -149,9 +162,11 @@
                         <span style="background-color: yellow; color: black; padding:4px; border-radius:5px; font-size:12px">{{ order_obj.order.order_status }}</span><br>
                   
                     {% elif order_obj.order.order_status == "Pending" %}
-                        <span style="background-color: black; color: white; padding:4px; border-radius:5px; font-size:12px">{{ order_obj.order.order_status }}</span><br>
+                        <span style="background-color: orange; color: white; padding:4px; border-radius:5px; font-size:12px">{{ order_obj.order.order_status }}</span><br>
+                    {% elif order_obj.order.order_status == "Paid" %}
+                        <span style="background-color: blue; color: white; padding:4px; border-radius:5px; font-size:12px">{{ order_obj.order.order_status }}</span><br>
                     {% else %}
-                        {{ order_obj.order.order_status }}<br>
+                        <span style="background-color: gray; color: white; padding:4px; border-radius:5px; font-size:12px">{{ order_obj.order.order_status }}</span><br>
                     {% endif %}
 
                 </div>
@@ -168,10 +183,10 @@
                                         <strong>Size:</strong> {{ item.size }}<br>
                                         <strong>Quantity:</strong> {{ item.quantity }}<br>
                                         <strong>Price:</strong>
-                                        {% if 'USD' in request.session.currency %}
+                                        {% if 'EUR' in request.session.currency %}
                                             $ {{ item.price_usd | floatformat:2 }}
                                         {% else %}
-                                            Rs {{ item.price_usd }}
+                                            £ {{ item.price_usd }}
                                         {% endif %}
                                         <br>
                                     </div>

@@ -10,6 +10,7 @@ from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.utils import timezone
 
+from django.db.models import F
 from .models import Payment
 from app.models import User, Cart, AddressModel, sub_placeorder, placeOrder
 
@@ -96,14 +97,33 @@ def create_stripe_payment_intent(request):
         if not cart.exists():
             return JsonResponse({'error': 'Cart is empty'}, status=400)
 
+        # Import currency conversion function
+        from app.views import currancy_cart
+        
+        # Set currency conversion for cart items
+        currency_type = request.session.get('currency', '') or 'EUR'
+        currancy_cart(cart, currency_type)
+        
+        # Calculate total price based on currency
+        if 'EUR' in currency_type:
+            total_cart_price = sum([
+                getattr(item, 'total_price_usd', None) or (item.quantity * item.subproduct.product.price_usd if hasattr(item.subproduct.product, 'price_usd') and item.subproduct.product.price_usd else item.quantity * 10)
+                for item in cart
+            ])
+            shipping_charge = 1
+            total_usd = total_cart_price + shipping_charge
+        else:
+            total_cart_price = sum([item.quantity * item.subproduct.product.price for item in cart])
+            shipping_charge = 50
+            total_usd = total_cart_price + shipping_charge
+        
         # Calculate total in cents
-        total_usd = sum((item.total_price_usd or item.quantity * 10) for item in cart) + 1
         amount_cents = int(total_usd * 100)
 
         # Create Payment Intent
         intent = stripe.PaymentIntent.create(
             amount=amount_cents,
-            currency='usd',
+            currency='eur',
             metadata={
                 'user_id': user.id,
                 'user_email': user.email
@@ -133,7 +153,25 @@ def create_paypal_order(request):
         if not cart.exists():
             return JsonResponse({'success': False, 'error': 'Cart is empty'})
 
-        total_usd = sum((item.total_price_usd or item.quantity * 10) for item in cart) + 1
+        # Import currency conversion function
+        from app.views import currancy_cart
+        
+        # Set currency conversion for cart items
+        currency_type = request.session.get('currency', '') or 'EUR'
+        currancy_cart(cart, currency_type)
+        
+        # Calculate total price based on currency
+        if 'EUR' in currency_type:
+            total_cart_price = sum([
+                getattr(item, 'total_price_usd', None) or (item.quantity * item.subproduct.product.price_usd if hasattr(item.subproduct.product, 'price_usd') and item.subproduct.product.price_usd else item.quantity * 10)
+                for item in cart
+            ])
+            shipping_charge = 1
+            total_usd = total_cart_price + shipping_charge
+        else:
+            total_cart_price = sum([item.quantity * item.subproduct.product.price for item in cart])
+            shipping_charge = 50
+            total_usd = total_cart_price + shipping_charge
 
         request.session['pending_order'] = {
             'user_id': user.id,
@@ -239,13 +277,24 @@ def capture_paypal_order(request):
         )
         logger.info(f"Order created: {order.order_id}")
 
+        # Import currency conversion function for item pricing
+        from app.views import currancy_cart
+        currency_type = request.session.get('currency', '') or 'EUR'
+        currancy_cart(cart_items, currency_type)
+        
         # Save order items
         for item in cart_items:
+            # Calculate item price based on currency
+            if 'EUR' in currency_type:
+                item_price = getattr(item, 'total_price_usd', None) or (item.quantity * item.subproduct.product.price_usd if hasattr(item.subproduct.product, 'price_usd') and item.subproduct.product.price_usd else item.quantity * 10)
+            else:
+                item_price = item.quantity * item.subproduct.product.price
+            
             sub_placeorder.objects.create(
                 order_id=order,
                 subproduct_id=item.subproduct,
                 quantity=item.quantity,
-                price=item.total_price_usd or item.quantity * 10,
+                price=item_price,
                 size=item.size,
                 color=item.color
             )
@@ -301,7 +350,28 @@ def payment_success_stripe(request):
         if not cart_items.exists():
             return JsonResponse({'success': False, 'error': 'Cart is empty'})
 
-        total_usd = sum((item.total_price_usd or item.quantity * 10) for item in cart_items) + 1
+        # Import currency conversion function
+        from app.views import currancy_cart
+        from app.currency import INRToEURConverter
+        
+        # Set currency conversion for cart items
+        currency_type = request.session.get('currency', '') or 'EUR'
+        currancy_cart(cart_items, currency_type)
+        
+        # Calculate total price based on currency
+        if 'EUR' in currency_type:
+            # Use EUR pricing
+            total_cart_price = sum([
+                getattr(item, 'total_price_usd', None) or (item.quantity * item.subproduct.product.price_usd if hasattr(item.subproduct.product, 'price_usd') and item.subproduct.product.price_usd else item.quantity * 10)
+                for item in cart_items
+            ])
+            shipping_charge = 1
+            total_amount = total_cart_price + shipping_charge
+        else:
+            # Use INR pricing
+            total_cart_price = sum([item.quantity * item.subproduct.product.price for item in cart_items])
+            shipping_charge = 50
+            total_amount = total_cart_price + shipping_charge
 
         # Get user address
         user_address = AddressModel.objects.filter(user_id=user).first()
@@ -314,19 +384,25 @@ def payment_success_stripe(request):
             address_id=user_address,
             order_date=timezone.now().date(),
             payment_mode='STRIPE',
-            total_amount=total_usd,
-            shipping_charge=1,
+            total_amount=total_amount,
+            shipping_charge=shipping_charge,
             total_quantity=sum(i.quantity for i in cart_items),
             order_status='Paid'
         )
 
         # Save order items
         for item in cart_items:
+            # Calculate item price based on currency
+            if 'EUR' in currency_type:
+                item_price = getattr(item, 'total_price_usd', None) or (item.quantity * item.subproduct.product.price_usd if hasattr(item.subproduct.product, 'price_usd') and item.subproduct.product.price_usd else item.quantity * 10)
+            else:
+                item_price = item.quantity * item.subproduct.product.price
+            
             sub_placeorder.objects.create(
                 order_id=order,
                 subproduct_id=item.subproduct,
                 quantity=item.quantity,
-                price=item.total_price_usd or item.quantity * 10,
+                price=item_price,
                 size=item.size,
                 color=item.color
             )
@@ -337,7 +413,7 @@ def payment_success_stripe(request):
         # Save payment
         Payment.objects.create(
             user=user,
-            amount=total_usd,
+            amount=total_amount,
             method='stripe',
             payment_id=payment_intent_id,
             status='COMPLETED',
@@ -367,7 +443,28 @@ def payment_success_cod(request):
             messages.error(request, "Your cart is empty")
             return redirect('cart')
 
-        total_usd = sum((item.total_price_usd or item.quantity * 10) for item in cart_items) + 1
+        # Import currency conversion function
+        from app.views import currancy_cart
+        from app.currency import INRToEURConverter
+        
+        # Set currency conversion for cart items
+        currency_type = request.session.get('currency', '') or 'EUR'
+        currancy_cart(cart_items, currency_type)
+        
+        # Calculate total price based on currency
+        if 'EUR' in currency_type:
+            # Use EUR pricing
+            total_cart_price = sum([
+                getattr(item, 'total_price_usd', None) or (item.quantity * item.subproduct.product.price_usd if hasattr(item.subproduct.product, 'price_usd') and item.subproduct.product.price_usd else item.quantity * 10)
+                for item in cart_items
+            ])
+            shipping_charge = 1
+            total_amount = total_cart_price + shipping_charge
+        else:
+            # Use INR pricing
+            total_cart_price = sum([item.quantity * item.subproduct.product.price for item in cart_items])
+            shipping_charge = 50
+            total_amount = total_cart_price + shipping_charge
 
         # Get user address
         user_address = AddressModel.objects.filter(user_id=user).first()
@@ -375,28 +472,61 @@ def payment_success_cod(request):
             messages.error(request, "Please add a delivery address")
             return redirect('checkout')
 
-        # Create order
+        # Create order with delivery date
+        from datetime import timedelta, datetime
+        order_date = timezone.now().date()
+        delivery_date = order_date + timedelta(days=7)
+        order_id = int(datetime.now().timestamp())
+        
         order = placeOrder.objects.create(
             user_id=user,
             address_id=user_address,
-            order_date=timezone.now().date(),
+            order_date=order_date,
+            delivery_date=delivery_date,
             payment_mode='COD',
-            total_amount=total_usd,
-            shipping_charge=1,
+            total_amount=total_amount,
+            shipping_charge=shipping_charge,
             total_quantity=sum(i.quantity for i in cart_items),
-            order_status='Pending'
+            order_status='Pending',
+            order_id=order_id
         )
 
-        # Save order items
+        # Save order items and update stock
         for item in cart_items:
-            sub_placeorder.objects.create(
-                order_id=order,
-                subproduct_id=item.subproduct,
-                quantity=item.quantity,
-                price=item.total_price_usd or item.quantity * 10,
-                size=item.size,
-                color=item.color
-            )
+            # Calculate item price based on currency
+            if 'EUR' in currency_type:
+                item_price = getattr(item, 'total_price_usd', None) or (item.quantity * item.subproduct.product.price_usd if hasattr(item.subproduct.product, 'price_usd') and item.subproduct.product.price_usd else item.quantity * 10)
+            else:
+                item_price = item.quantity * item.subproduct.product.price
+            
+            # Get size/color variant and update stock
+            size_color = item.subproduct.product_size_color.filter(size__name=item.size).first()
+            
+            if size_color:
+                purchased_quantity = min(item.quantity, size_color.stock_quantity)
+                if purchased_quantity > 0:
+                    sub_placeorder.objects.create(
+                        order_id=order,
+                        subproduct_id=item.subproduct,
+                        quantity=purchased_quantity,
+                        price=item_price,
+                        size=item.size,
+                        color=item.color
+                    )
+                    
+                    # Update stock quantity
+                    size_color.stock_quantity = F('stock_quantity') - purchased_quantity
+                    size_color.save()
+            else:
+                # If no size/color variant found, still create order item
+                sub_placeorder.objects.create(
+                    order_id=order,
+                    subproduct_id=item.subproduct,
+                    quantity=item.quantity,
+                    price=item_price,
+                    size=item.size,
+                    color=item.color
+                )
 
         # Clear cart
         cart_items.delete()
@@ -404,13 +534,18 @@ def payment_success_cod(request):
         # Save payment
         Payment.objects.create(
             user=user,
-            amount=total_usd,
+            amount=total_amount,
             method='cod',
             status='PENDING'
         )
 
-        messages.success(request, f"Order {order.order_id} placed successfully!")
-        return redirect('order_history')
+        # Import encode_id to create hashed order ID for confirmation page
+        from app.utils import encode_id
+        
+        # Redirect to order confirmation page
+        hasher_id = encode_id(order.order_id)
+        messages.success(request, f"Order #{order.order_id} placed successfully! Thank you for your purchase.")
+        return redirect('order_confirm', hasher_id=hasher_id)
 
     except Exception as e:
         logger.error(f"COD error: {str(e)}", exc_info=True)

@@ -214,7 +214,7 @@
                             <a href="{% url 'show_product' product.id %}">
                                 <img src="{{ product.image_url }}?v={{ product.updated_at|date:'U' }}" alt="{{ product.product.name }}">
                             </a>
-                        </div>
+                        </div> 
                         <style>
                         .sectionimg{
                             height: 255px !important;
@@ -257,10 +257,10 @@
                             {{ product.description }}
                         </p>
                         <h5 class="item-price">
-                            {% if 'USD' in request.session.currency %}
-                            $ {{ product.product.price_usd|floatformat:2 }}
+                            {% if 'EUR' in request.session.currency %}
+                            € {{ product.product.price_usd|floatformat:2 }}
                         {% else %}
-                            Rs {{ product.product.price_usd|floatformat:2 }}
+                            £ {{ product.product.price_usd|floatformat:2 }}
                         {% endif %}    
                         </h5>
                     </div>
@@ -388,10 +388,10 @@
                         </p>
                      
                         <h5 class="item-price">
-                            {% if 'USD' in request.session.currency %}
-                            $ {{ product.product.price_usd|floatformat:2 }}
+                            {% if 'EUR' in request.session.currency %}
+                            € {{ product.product.price_usd|floatformat:2 }}
                         {% else %}
-                            Rs {{ product.product.price_usd|floatformat:2 }}
+                            £ {{ product.product.price_usd|floatformat:2 }}
                         {% endif %}
                         </h5>
                     </div>

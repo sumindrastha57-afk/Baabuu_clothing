@@ -40,15 +40,15 @@ class Client(everapi.Client):
     def _list_to_comma_seperated(self, lst):
         return ','.join(lst)
 
-class INRToUSDConverter:
+class INRToEURConverter:
     def __init__(self, api_key):
         # Instantiate the client with the provided API key
         self.client = Client(api_key)
 
-    def convert_inr_to_usd(self, amount_inr):
+    def convert_inr_to_eur(self, amount_inr):
         try:
-            # Get the latest exchange rates for INR to USD
-            response = self.client.latest(base_currency='INR', currencies=['USD'])
+            # Get the latest exchange rates for INR to EUR
+            response = self.client.latest(base_currency='INR', currencies=['EUR'])
             
             # Print the entire response for inspection
             # print(respsonse)
@@ -60,15 +60,15 @@ class INRToUSDConverter:
                 return None
                 
             data = response.get('data', {})
-            exchange_rate = data.get('USD')
+            exchange_rate = data.get('EUR')
             # Check if exchange_rate is None or not before proceeding
             if exchange_rate is None:
                 print("Error: Unable to retrieve exchange rate.")
                 return None
 
-            # Convert the amount from INR to USD
-            amount_usd = amount_inr * exchange_rate
-            return amount_usd
+            # Convert the amount from INR to EUR
+            amount_eur = amount_inr * exchange_rate
+            return amount_eur
         except Exception as e:
             print(f"Error: Unable to retrieve exchange rate. Exception: {e}")
             return None

@@ -18,7 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from admin_app.models import *
 # from admin_app.views import section
-from app.currency import INRToUSDConverter
+from app.currency import INRToEURConverter
 from app.models import *
 from .utils import encode_id, decode_id
 
@@ -104,7 +104,7 @@ def home(request):
 
     # Get reviews for products on homepage
     from django.db.models import Avg
-
+    
     # Create dictionaries for quick lookup
     new_arrival_reviews_dict = {}
     for product in new_arrival:
@@ -348,29 +348,29 @@ def about(request):
 # ===============================================================================================================
 
 """
-                                Currency Convertor for convert INR to USD
+                                Currency Convertor for convert INR to EUR
                                 using API real time update
 s"""
 
 def currency(temp_,currency_type):
     
-    currency_converter = INRToUSDConverter(api_key='fca_live_YmDDOQ53V2ORAoTPnzY4M8vJOBhlmqbFi6NNmUBp')
+    currency_converter = INRToEURConverter(api_key='fca_live_YmDDOQ53V2ORAoTPnzY4M8vJOBhlmqbFi6NNmUBp')
     # currency_type = request.session.get('currency')
-    print('currency_type = ',currency_type)  
     try:
-        if not currency_type:
+        # Handle None or empty currency_type
+        if not currency_type or currency_type is None:
             currency_type = ''
             # request.session['currency'] = currency_type
 
-        if 'USD' in currency_type:
+        if 'EUR' in currency_type:
             for product in temp_:
-                product.product.price_usd = currency_converter.convert_inr_to_usd(product.product.price)
+                product.product.price_usd = currency_converter.convert_inr_to_eur(product.product.price)
 
         else:
             for product in temp_:
                 product.product.price_usd = product.product.price
     except Exception as e:
-        print(e)
+        print(f"Error in currency conversion: {e}")
 
 # ===============================================================================================================
 
@@ -486,28 +486,56 @@ def get_available_colors(request):
 
 @csrf_exempt
 def check_stock_quantity(request):
-    product_id = request.POST.get('product_id')
-    selected_size = request.POST.get('selected_size')
-    selected_color = request.POST.get('selected_color')
+    try:
+        product_id = request.POST.get('product_id')
+        selected_size = request.POST.get('selected_size')
+        selected_color = request.POST.get('selected_color')
 
-    product_size_color = ProductSizeNColor.objects.filter(product_id=product_id, size__name=selected_size, color__name=selected_color).first()
+        if not product_id or not selected_size or not selected_color:
+            return JsonResponse({'stock_quantity': 0, 'error': 'Missing required parameters'})
 
-    stock_quantity = product_size_color.stock_quantity
+        product_size_color = ProductSizeNColor.objects.filter(
+            product_id=product_id, 
+            size__name=selected_size, 
+            color__name=selected_color
+        ).first()
 
-    return JsonResponse({'stock_quantity': stock_quantity})
+        if product_size_color is None:
+            return JsonResponse({'stock_quantity': 0})
+
+        stock_quantity = product_size_color.stock_quantity or 0
+        return JsonResponse({'stock_quantity': stock_quantity})
+    except Exception as e:
+        print(f'Error in check_stock_quantity: {str(e)}')
+        import traceback
+        traceback.print_exc()
+        return JsonResponse({'stock_quantity': 0, 'error': str(e)})
 
 
-def check_stock(subproduct_id, selected_size, selected_color):
-    variants = ProductSizeNColor.objects.filter(
-        product=subproduct_id,
-        size__name=selected_size,
-        color__name=selected_color
-    )
+def check_stock(product_obj, selected_size, selected_color):
+    """
+    Check stock quantity for a product with given size and color.
+    product_obj: Product instance
+    selected_size: Size name (string)
+    selected_color: Color name (string)
+    """
+    try:
+        variants = ProductSizeNColor.objects.filter(
+            product=product_obj,
+            size__name=selected_size,
+            color__name=selected_color
+        )
 
-    if not variants.exists():
-        return 0  # no stock
+        if not variants.exists():
+            return 0  # no stock
 
-    return variants.first().stock_quantity
+        variant = variants.first()
+        return variant.stock_quantity if variant else 0
+    except Exception as e:
+        print(f'Error in check_stock: {str(e)}')
+        import traceback
+        traceback.print_exc()
+        return 0
 
 # ===============================================================================================================
 
@@ -539,7 +567,10 @@ def addcart(request, id):
                     
                     # Check if size and color are provided
                     if not cart_size or not cart_color:
-                        messages.error(request, 'Please select both size and color before adding to cart.')
+                        error_msg = 'Please select both size and color before adding to cart.'
+                        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                            return JsonResponse({'success': False, 'error': error_msg})
+                        messages.error(request, error_msg)
                         return redirect('show_product', id=subproduct_id)
                     
                     # Check stock quantity
@@ -550,13 +581,19 @@ def addcart(request, id):
                         print(f'Stock Quantity: {stock_quantity}, Size: {cart_size}, Color: {cart_color}')
                     except Product.DoesNotExist:
                         print(f'Product not found: {product_id}')
-                        messages.error(request, 'Product not found. Please try again.')
+                        error_msg = 'Product not found. Please try again.'
+                        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                            return JsonResponse({'success': False, 'error': error_msg})
+                        messages.error(request, error_msg)
                         return redirect('show_product', id=subproduct_id)
                     except Exception as e:
                         print(f'Error checking stock: {str(e)}')
                         import traceback
                         traceback.print_exc()
-                        messages.error(request, 'Error checking product availability. Please try again.')
+                        error_msg = 'Error checking product availability. Please try again.'
+                        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                            return JsonResponse({'success': False, 'error': error_msg})
+                        messages.error(request, error_msg)
                         return redirect('show_product', id=subproduct_id)
 
                     if stock_quantity and stock_quantity > 0:    
@@ -571,8 +608,15 @@ def addcart(request, id):
                                 cart_obj.quantity += requested_qty
                                 cart_obj.save()
                                 print(f"Cart updated - User ID: {user.id}, Cart ID: {cart_obj.id}, New Qty: {cart_obj.quantity}")
-                                # Don't show Django message - SweetAlert handles it on frontend
+                                # Return JSON for AJAX requests
+                                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                                    return JsonResponse({'success': True, 'message': 'Item added to cart successfully!', 'cart_quantity': cart_obj.quantity})
+                                # For non-AJAX requests, redirect with success message
+                                messages.success(request, 'Item added to cart successfully!')
+                                return redirect('show_product', id=subproduct_id)
                             else:
+                                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                                    return JsonResponse({'success': False, 'error': f'Only {stock_quantity} items available in stock. Cannot add more.'})
                                 messages.error(request, f'Only {stock_quantity} items available in stock. Cannot add more.')
                         else:
                             cart_quantity = int(quantity) if quantity else 1
@@ -581,17 +625,38 @@ def addcart(request, id):
                                 cart_obj = Cart.objects.create(uname=user, subproduct=subproduct, quantity=cart_quantity, size=cart_size, color=cart_color)
                                 cart_obj.save()
                                 print(f"Cart created - User ID: {user.id}, Cart ID: {cart_obj.id}, Product: {subproduct.id}, Size: {cart_size}, Color: {cart_color}, Qty: {cart_quantity}")
-                                # Don't show Django message - SweetAlert handles it on frontend
+                                # Return JSON for AJAX requests
+                                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                                    return JsonResponse({'success': True, 'message': 'Item added to cart successfully!', 'cart_quantity': cart_quantity})
+                                # For non-AJAX requests, redirect with success message
+                                messages.success(request, 'Item added to cart successfully!')
+                                return redirect('show_product', id=subproduct_id)
                             else:
+                                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                                    return JsonResponse({'success': False, 'error': f'Only {stock_quantity} items available in stock.'})
                                 messages.error(request, f'Only {stock_quantity} items available in stock.')
                     else:
-                        messages.error(request, 'This product is currently out of stock. Please select a different size or color.')
+                        error_msg = 'This product is currently out of stock. Please select a different size or color.'
+                        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                            return JsonResponse({'success': False, 'error': error_msg})
+                        messages.error(request, error_msg)
+                        return redirect('show_product', id=subproduct_id)
                         
                 except SubProduct.DoesNotExist:
+                    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                        return JsonResponse({'success': False, 'error': 'Product not found.'})
                     messages.error(request, 'Product not found.')
                 except Exception as e:
                     print(f'Error in addcart: {str(e)}')
+                    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                        return JsonResponse({'success': False, 'error': 'An error occurred while adding item to cart. Please try again.'})
                     messages.error(request, 'An error occurred while adding item to cart. Please try again.')
+                
+                # Return JSON for AJAX requests, otherwise redirect
+                # Note: If we reach here without returning JSON, it means the item was added successfully
+                # but we didn't catch it in the specific conditions above (shouldn't happen, but safety check)
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'success': True, 'message': 'Item added to cart successfully!'})
                 
                 return redirect('show_product', id=subproduct_id)
                 
@@ -720,7 +785,7 @@ def removecart(request,id):
     return redirect('cart')
 
 def currancy_cart(temp_,currency_type):
-    currency_converter = INRToUSDConverter(api_key='fca_live_YmDDOQ53V2ORAoTPnzY4M8vJOBhlmqbFi6NNmUBp')
+    currency_converter = INRToEURConverter(api_key='fca_live_YmDDOQ53V2ORAoTPnzY4M8vJOBhlmqbFi6NNmUBp')
     print('currency_type = ', currency_type)
 
     try:
@@ -728,20 +793,20 @@ def currancy_cart(temp_,currency_type):
             currency_type = ''
             # request.session['currency'] = currency_type
 
-        if 'USD' in currency_type:
+        if 'EUR' in currency_type:
             for product__ in temp_:
                 # Initialize total_price_usd to None first
                 product__.total_price_usd = None
-                # Try to convert price to USD
-                price_usd = currency_converter.convert_inr_to_usd(product__.subproduct.product.price)
-                if price_usd is not None:
-                    product__.subproduct.product.price_usd = price_usd
-                    product__.total_price_usd = product__.quantity * price_usd
+                # Try to convert price to EUR
+                price_eur = currency_converter.convert_inr_to_eur(product__.subproduct.product.price)
+                if price_eur is not None:
+                    product__.subproduct.product.price_usd = price_eur
+                    product__.total_price_usd = product__.quantity * price_eur
                 else:
                     # If conversion fails, set price_usd to None and keep total_price_usd as None
                     product__.subproduct.product.price_usd = None
                     product__.total_price_usd = None
-                # Clear the total_price field when using USD
+                # Clear the total_price field when using EUR
                 product__.total_price = None
         else:
             for product__ in temp_:
@@ -798,7 +863,7 @@ def cart(request):
         item.sizes = set(item.subproduct.product_size_color.values_list('size__name', flat=True))
         item.colors = set(item.subproduct.product_size_color.values_list('color__name', flat=True))
         # Only recalculate total_price if not using USD (to avoid overwriting)
-        if 'USD' not in currency_type:
+        if 'EUR' not in currency_type:
             item.total_price = item.quantity * item.subproduct.product.price
         # Ensure total_price_usd is always set (even if None)
         if not hasattr(item, 'total_price_usd'):
@@ -883,7 +948,7 @@ def updatecart(request):
 def checkout(request):
     if 'user' not in request.session:
         return redirect('login')
-
+    
     # Get user directly from session to avoid KeyError when check_user
     # returns context without 'user' (e.g. in some edge cases)
     user_id = request.session.get('user')
@@ -896,13 +961,13 @@ def checkout(request):
     # Still build user_info for template context (cart count, name, etc.)
     user_info = check_user(request)
     cart_obj = Cart.objects.filter(uname=user)
-
-    currency_type = request.session.get('currency', '') or 'USD'
+    
+    currency_type = request.session.get('currency', '') or 'EUR'
 
     for item in cart_obj:
-        if 'USD' not in currency_type:
+        if 'EUR' not in currency_type:
             item.total_price = item.quantity * item.subproduct.product.price
-
+    
 
     currancy_cart(cart_obj, request.session.get('currency'))
 
@@ -923,10 +988,10 @@ def checkout(request):
     after_shipping_price_usd = total_cart_price_usd + shipping_price_usd
     state = stateModel.objects.all()
     user_address = AddressModel.objects.filter(user_id=user).first()
-
+    
     context = {
         'users': cart_obj,
-        **user_info,
+        **user_info, 
         'state': state,
         'user_address': user_address,
         'total_cart_price': total_cart_price,
@@ -938,8 +1003,8 @@ def checkout(request):
         'shipping_price': shipping_price,
         'stripe_public_key': settings.STRIPE_PUBLIC_KEY,
         'PAYPAL_CLIENT_ID': settings.PAYPAL_CLIENT_ID,
-    }
-
+        }
+    
     return render(request, 'checkout.html', context)
 
 def address(request):
@@ -1068,12 +1133,15 @@ def place_order(request):
         # except Exception as e:
         #     print(e)
         hasher_id = encode_id(place_order_obj.order_id)
-
-    return redirect('order_confirm', hasher_id=hasher_id)
+        messages.success(request, f'Order #{order_id} placed successfully! Thank you for your purchase.')
+        # Set order status to Pending for COD orders
+        place_order_obj.order_status = 'Pending'
+        place_order_obj.save()
+        return redirect('order_confirm', hasher_id=hasher_id)
 
 
 def currency_order(temp_, currency_type):
-    currency_converter = INRToUSDConverter(api_key='fca_live_YmDDOQ53V2ORAoTPnzY4M8vJOBhlmqbFi6NNmUBp')
+    currency_converter = INRToEURConverter(api_key='fca_live_YmDDOQ53V2ORAoTPnzY4M8vJOBhlmqbFi6NNmUBp')
     # print('currency_type = ', currency_type)
 
     try:
@@ -1081,7 +1149,7 @@ def currency_order(temp_, currency_type):
             currency_type = ''
 
             for order_obj in temp_:
-                order_obj.price_usd = currency_converter.convert_inr_to_usd(order_obj.price)
+                order_obj.price_usd = currency_converter.convert_inr_to_eur(order_obj.price)
                 # print(order_obj.price_usd)
                 
         else:
@@ -1136,16 +1204,16 @@ def order_history(request):
     return render(request, 'order_history.html', context)
 
 def curency_history(temp_, currency_type):
-    currency_converter = INRToUSDConverter(api_key='fca_live_YmDDOQ53V2ORAoTPnzY4M8vJOBhlmqbFi6NNmUBp')
+    currency_converter = INRToEURConverter(api_key='fca_live_YmDDOQ53V2ORAoTPnzY4M8vJOBhlmqbFi6NNmUBp')
     # print('currency_type = ', currency_type)
     try:
         if not currency_type:
             currency_type = ''
 
-        if 'USD' in currency_type:
+        if 'EUR' in currency_type:
             for order_obj in temp_:
                 for item in order_obj['items']:
-                    item.price_usd = currency_converter.convert_inr_to_usd(item.price)
+                    item.price_usd = currency_converter.convert_inr_to_eur(item.price)
                     # print("cuurency",item.price_usd)
 
                 

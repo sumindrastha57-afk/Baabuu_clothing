@@ -10,6 +10,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import logout
 from django.db.models import Sum, Q, Count, F
 from django.db.models.functions import TruncMonth
+from django.utils import timezone
 from datetime import datetime, timedelta
 import json
 import requests
@@ -1350,29 +1351,60 @@ def admin_dashboard(request):
     )
     
     # Monthly data for charts
-    current_year = datetime.now().year
-    start_date = datetime(current_year, 1, 1)
-    end_date = datetime(current_year, 12, 31)
+    current_year = timezone.now().year
+    start_date = timezone.make_aware(datetime(current_year, 1, 1))
+    end_date = timezone.make_aware(datetime(current_year, 12, 31, 23, 59, 59))
     
-    man_purchases = sub_placeorder.objects.filter(
-        subproduct_id__product_id__category__name__icontains='Man',
-        created_at__range=(start_date, end_date)
-    ).annotate(month=TruncMonth('created_at')).values('month').annotate(total=Sum('quantity')).values('month', 'total')
+    # Filter purchases by category with proper date range (timezone-aware)
+    try:
+        man_purchases = sub_placeorder.objects.filter(
+            subproduct_id__product__category__name__icontains='Man',
+            created_at__gte=start_date,
+            created_at__lte=end_date
+        ).annotate(month=TruncMonth('created_at')).values('month').annotate(total=Sum('quantity')).order_by('month')
 
-    woman_purchases = sub_placeorder.objects.filter(
-        subproduct_id__product__category__name__icontains='Woman',
-        created_at__range=(start_date, end_date)
-    ).annotate(month=TruncMonth('created_at')).values('month').annotate(total=Sum('quantity')).values('month', 'total')
+        woman_purchases = sub_placeorder.objects.filter(
+            subproduct_id__product__category__name__icontains='Woman',
+            created_at__gte=start_date,
+            created_at__lte=end_date
+        ).annotate(month=TruncMonth('created_at')).values('month').annotate(total=Sum('quantity')).order_by('month')
 
-    kid_purchases = sub_placeorder.objects.filter(
-        subproduct_id__product__category__name__icontains='Kid',
-        created_at__range=(start_date, end_date)
-    ).annotate(month=TruncMonth('created_at')).values('month').annotate(total=Sum('quantity')).values('month', 'total')
+        kid_purchases = sub_placeorder.objects.filter(
+            subproduct_id__product__category__name__icontains='Kid',
+            created_at__gte=start_date,
+            created_at__lte=end_date
+        ).annotate(month=TruncMonth('created_at')).values('month').annotate(total=Sum('quantity')).order_by('month')
+    except Exception as e:
+        print(f"Error querying purchases by category: {e}")
+        man_purchases = sub_placeorder.objects.none()
+        woman_purchases = sub_placeorder.objects.none()
+        kid_purchases = sub_placeorder.objects.none()
 
     def format_monthly_data(queryset):
         monthly_data = {i: 0 for i in range(1, 13)}
-        for item in queryset:
-            monthly_data[item['month'].month] = item['total']
+        try:
+            for item in queryset:
+                try:
+                    if item and 'month' in item and 'total' in item:
+                        month_obj = item['month']
+                        if month_obj:
+                            # Handle both datetime and date objects
+                            if hasattr(month_obj, 'month'):
+                                month_num = month_obj.month
+                            elif hasattr(month_obj, '__int__'):
+                                month_num = int(month_obj)
+                            else:
+                                # Try to extract month from string or other formats
+                                month_num = None
+                            
+                            if isinstance(month_num, int) and 1 <= month_num <= 12:
+                                total = item.get('total', 0) or 0
+                                monthly_data[month_num] = int(total) if total else 0
+                except (AttributeError, KeyError, TypeError) as e:
+                    print(f"Error formatting monthly data item: {e}, item: {item}")
+                    continue
+        except Exception as e:
+            print(f"Error in format_monthly_data: {e}")
         return [monthly_data[i] for i in range(1, 13)]
 
     man_purchases_monthly = format_monthly_data(man_purchases)
@@ -1380,8 +1412,9 @@ def admin_dashboard(request):
     kid_purchases_monthly = format_monthly_data(kid_purchases)
 
     total_earning_monthly = placeOrder.objects.filter(
-        order_date__range=(start_date, end_date)
-    ).annotate(month=TruncMonth('order_date')).values('month').annotate(total=Sum('total_amount')).values('month', 'total')
+        order_date__gte=start_date.date(),
+        order_date__lte=end_date.date()
+    ).annotate(month=TruncMonth('order_date')).values('month').annotate(total=Sum('total_amount')).order_by('month')
 
     total_earning_Monthly = format_monthly_data(total_earning_monthly)
     

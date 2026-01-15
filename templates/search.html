@@ -91,13 +91,13 @@
                                         <p class="product-description">
                                             {{ pro.product.description }}
                                         </p>
-                                            {% comment %} <h5 class="item-price">Rs{{ pro.product.price }}</h5> {% endcomment %}
+                                            {% comment %} <h5 class="item-price">£{{ pro.product.price }}</h5> {% endcomment %}
                                                 
                                             <h5 class="item-price">
-                                                {% if 'USD' in request.session.currency %}
+                                                {% if 'EUR' in request.session.currency %}
                                                 $ {{ pro.product.price_usd|floatformat:2 }}
                                             {% else %}
-                                                Rs {{ pro.product.price_usd|floatformat:2 }}
+                                                £ {{ pro.product.price_usd|floatformat:2 }}
                                             {% endif %}
                                         </div>
                                     

@@ -58,7 +58,7 @@ class AddressModel(models.Model):
     first_name = models.CharField(max_length=30, null=True)
     last_name = models.CharField(max_length=30, null=True)
     street_address = models.TextField(null=True)
-    country = models.CharField(max_length=30, null=True, default='India')
+    country = models.CharField(max_length=30, null=True, default='United States')
     city = models.CharField(max_length=30, null=True)
     state = models.ForeignKey(stateModel, on_delete=models.CASCADE, null=True, blank=True)
     pincode = models.IntegerField(null=True)

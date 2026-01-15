@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 
@@ -104,6 +105,15 @@
 
 <body>
     <h1>Order Confirmation</h1>
+    {% if messages %}
+        {% for message in messages %}
+            {% if message.tags == 'success' %}
+                <div style="background-color: #d4edda; color: #155724; padding: 15px; border-radius: 5px; margin-bottom: 20px; border: 1px solid #c3e6cb; max-width: 600px; margin-left: auto; margin-right: auto;">
+                    <strong>✓ {{ message }}</strong>
+                </div>
+            {% endif %}
+        {% endfor %}
+    {% endif %}
 
     <p>Your order with ID<span class="to"> {{ order.0.order_id.order_id }}</span> has been confirmed.</p>
     
@@ -130,10 +140,10 @@
                     <td>{{ item.size }}</td>
                     <td>{{ item.quantity }}</td>
                     <td>
-                        {% if 'USD' in request.session.currency %}
+                        {% if 'EUR' in request.session.currency %}
                             $ {{ item.price_usd|floatformat:2 }}
                         {% else %}
-                            Rs {{ item.price }}
+                            £ {{ item.price }}
                         {% endif %}
                     </td>
                 </tr>
@@ -146,11 +156,42 @@
 
     <p class="thank-you-message">Thank you for shopping with us!</p>
 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
+        // Show success notification when page loads
+        {% if messages %}
+            {% for message in messages %}
+                {% if message.tags == 'success' %}
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Order Placed Successfully!',
+                        html: `
+                            <p><strong>{{ message }}</strong></p>
+                            <p>Order ID: <strong>#{{ order.0.order_id.order_id }}</strong></p>
+                            <p>You will be redirected to the home page shortly.</p>
+                        `,
+                        showConfirmButton: true,
+                        confirmButtonText: 'Go to Home',
+                        confirmButtonColor: '#34b79d',
+                        timer: 10000,
+                        timerProgressBar: true,
+                        allowOutsideClick: false
+                    }).then((result) => {
+                        if (result.isConfirmed || result.dismiss === Swal.DismissReason.timer) {
+                            window.location.href = "{% url 'home' %}";
+                        }
+                    });
+                {% endif %}
+            {% endfor %}
+        {% endif %}
+
         let secondsLeft = 10;
 
         function updateTimer() {
-            document.getElementById('countdown').textContent = secondsLeft;
+            var countdownElement = document.getElementById('countdown');
+            if (countdownElement) {
+                countdownElement.textContent = secondsLeft;
+            }
             secondsLeft--;
 
             if (secondsLeft < 0) {

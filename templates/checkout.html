@@ -73,7 +73,7 @@
                                                 </label>
                                                 <select name="country" id="billing_country"
                                                         class="input-md form-full-width" required>
-                                                    <option value="india" selected="selected">India</option>
+                                                    <option value="United States" selected="selected">United States</option>
                                                 </select>
                                             </div>
                                             <div class="form-field-wrapper form-center col-sm-12">
@@ -144,10 +144,10 @@
                                                                     x {{ item.quantity }}</strong></td>
                                                             <td class="product-total">
                                                                 <span class="product-price-amount amount">
-                                                                    {% if 'USD' in request.session.currency %}
-                                                                        $ {{ item.total_price_usd|floatformat:2 }}
+                                                                    {% if 'EUR' in request.session.currency %}
+                                                                        € {{ item.total_price_usd|floatformat:2 }}
                                                                     {% else %}
-                                                                        Rs {{ item.total_price|floatformat:2 }}
+                                                                        £ {{ item.total_price|floatformat:2 }}
                                                                     {% endif %}
                                                                 </span>
                                                             </td>
@@ -159,10 +159,10 @@
                                                         <th>Subtotal</th>
                                                         <td>
                                                             <strong><span class="product-price-amount amount">
-                                                                    {% if 'USD' in request.session.currency %}
-                                                                        ${{ total_cart_price_usd|floatformat:2 }}
+                                                                    {% if 'EUR' in request.session.currency %}
+                                                                        €{{ total_cart_price_usd|floatformat:2 }}
                                                                     {% else %}
-                                                                        Rs{{ total_cart_price|floatformat:2 }}
+                                                                        £{{ total_cart_price|floatformat:2 }}
                                                                     {% endif %}
                                                                 </span></strong>
                                                         </td>
@@ -171,10 +171,10 @@
                                                         <th>Shipping</th>
                                                         <td>
                                                                 <span class="woocommerce-Price-amount amount">
-                                                                    {% if 'USD' in request.session.currency %}
-                                                                        ${{ shipping_price_usd|floatformat:2 }}
+                                                                    {% if 'EUR' in request.session.currency %}
+                                                                        €{{ shipping_price_usd|floatformat:2 }}
                                                                     {% else %}
-                                                                        Rs{{ shipping_price|floatformat:2 }}
+                                                                        £{{ shipping_price|floatformat:2 }}
                                                                     {% endif %}
                                                                 </span>
                                                         </td>
@@ -184,10 +184,10 @@
                                                         <td>
                                                             <strong><span class="product-price-amount amount"
                                                                           id="final-total">
-                                                                    {% if 'USD' in request.session.currency %}
-                                                                        ${{ after_shipping_price_usd|floatformat:2 }}
+                                                                    {% if 'EUR' in request.session.currency %}
+                                                                        €{{ after_shipping_price_usd|floatformat:2 }}
                                                                     {% else %}
-                                                                        Rs{{ after_shipping_price|floatformat:2 }}
+                                                                        £{{ after_shipping_price|floatformat:2 }}
                                                                     {% endif %}
                                                                 </span></strong>
                                                         </td>
@@ -282,19 +282,19 @@
 <script src="https://js.stripe.com/v3/"></script>
 
 <!-- Load PayPal SDK -->
-<script src="https://www.paypal.com/sdk/js?client-id={{ PAYPAL_CLIENT_ID }}&currency=USD"></script>
+<script src="https://www.paypal.com/sdk/js?client-id={{ PAYPAL_CLIENT_ID }}&currency=EUR"></script>
 
 <!-- SweetAlert2 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@10">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>
-    // CRITICAL FIX: Define paypalTotalUSD properly
-    const paypalTotalUSD = parseFloat({{ after_shipping_price_usd|default:"0" }});
-    console.log('PayPal Total USD:', paypalTotalUSD);
+    // CRITICAL FIX: Define paypalTotalEUR properly
+    const paypalTotalEUR = parseFloat({{ after_shipping_price_usd|default:"0" }});
+    console.log('PayPal Total EUR:', paypalTotalEUR);
     
     // Validate the amount
-    if (!paypalTotalUSD || paypalTotalUSD <= 0) {
+    if (!paypalTotalEUR || paypalTotalEUR <= 0) {
         console.error('Invalid PayPal amount detected!');
     }
 </script>
@@ -354,7 +354,7 @@
 paypal.Buttons({
     createOrder: function (data, actions) {
         console.log('=== PayPal Order Creation Started ===');
-        console.log('Amount:', paypalTotalUSD);
+        console.log('Amount:', paypalTotalEUR);
         
         // Validation
         if (!validateAddressForm()) {
@@ -363,7 +363,7 @@ paypal.Buttons({
             return actions.reject();
         }
 
-        if (!paypalTotalUSD || paypalTotalUSD <= 0) {
+        if (!paypalTotalEUR || paypalTotalEUR <= 0) {
             console.error('Validation failed: Invalid amount');
             Swal.fire('Error', 'Invalid order amount', 'error');
             return actions.reject();
@@ -373,8 +373,8 @@ paypal.Buttons({
         return actions.order.create({
             purchase_units: [{
                 amount: {
-                    currency_code: 'USD',
-                    value: paypalTotalUSD.toFixed(2)
+                    currency_code: 'EUR',
+                    value: paypalTotalEUR.toFixed(2)
                 }
             }]
         }).then(function(orderId) {
@@ -393,7 +393,7 @@ paypal.Buttons({
                     <ul style="text-align: left; margin: 15px auto; max-width: 400px;">
                         <li>Sandbox account needs funds reset</li>
                         <li>Browser is blocking PayPal</li>
-                        <li>Currency conversion issues</li>
+                        <li>Currency conversion issues (EUR)</li>
                     </ul>
                     <p><strong>Quick fixes:</strong></p>
                     <ol style="text-align: left; margin: 15px auto; max-width: 400px;">
@@ -704,7 +704,7 @@ async function handlePayPalSuccess(orderID, details) {
             cancelButtonText: 'Cancel'
         }).then((result) => {
             if (result.isConfirmed) {
-                window.location.href = '/payment-success-cod/';
+                window.location.href = '/payment/payment-success-cod/';
             }
         });
     }

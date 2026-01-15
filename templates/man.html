@@ -130,42 +130,42 @@
                                         </li>
                                         <li>
                                             <a href="#">
-                                                <span class="amount"><span class="currencySymbol">$</span>0.00</span>
+                                                <span class="amount"><span class="currencySymbol">€</span>0.00</span>
                                                 -
                                             <span class="amount"><span class="currencySymbol">$</span>500.00</span>
                                             </a>
                                         </li>
                                         <li>
                                             <a href="#">
-                                                <span class="amount"><span class="currencySymbol">$</span>500.00</span>
+                                                <span class="amount"><span class="currencySymbol">€</span>500.00</span>
                                                 -
                                             <span class="amount"><span class="currencySymbol">$</span>1100.00</span>
                                             </a>
                                         </li>
                                         <li>
                                             <a href="#">
-                                                <span class="amount"><span class="currencySymbol">$</span>1100.00</span>
+                                                <span class="amount"><span class="currencySymbol">€</span>1100.00</span>
                                                 -
                                             <span class="amount"><span class="currencySymbol">$</span>1600.00</span>
                                             </a>
                                         </li>
                                         <li>
                                             <a href="#">
-                                                <span class="amount"><span class="currencySymbol">$</span>1600.00</span>
+                                                <span class="amount"><span class="currencySymbol">€</span>1600.00</span>
                                                 -
                                             <span class="amount"><span class="currencySymbol">$</span>2100.00</span>
                                             </a>
                                         </li>
                                         <li>
                                             <a href="#">
-                                                <span class="amount"><span class="currencySymbol">$</span>2100.00</span>
+                                                <span class="amount"><span class="currencySymbol">€</span>2100.00</span>
                                                 -
                                             <span class="amount"><span class="currencySymbol">$</span>2600.00</span>
                                             </a>
                                         </li>
                                         <li>
                                             <a href="#">
-                                                <span class="amount"><span class="currencySymbol">$</span>2600.00</span>
+                                                <span class="amount"><span class="currencySymbol">€</span>2600.00</span>
                                                 +
                                             </a>
                                         </li>
@@ -231,13 +231,13 @@
                                         <p class="product-description">
                                             {{ pro.product.description }}
                                         </p>
-                                            {% comment %} <h5 class="item-price">Rs{{ pro.product.price }}</h5> {% endcomment %}
+                                            {% comment %} <h5 class="item-price">£{{ pro.product.price }}</h5> {% endcomment %}
                                                 
                                             <h5 class="item-price">
-                                                {% if 'USD' in request.session.currency %}
-                                                $ {{ pro.product.price_usd|floatformat:2 }}
+                                                {% if 'EUR' in request.session.currency %}
+                                                € {{ pro.product.price_usd|floatformat:2 }}
                                             {% else %}
-                                                Rs {{ pro.product.price_usd|floatformat:2 }}
+                                                £ {{ pro.product.price_usd|floatformat:2 }}
                                             {% endif %}
                                         </div>
                                     

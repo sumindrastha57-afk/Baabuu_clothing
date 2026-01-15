@@ -73,10 +73,10 @@
                                                 </td>
                                                 <td class="product-price">
                                                     <span class="product-price-amount amount">
-                                                        {% if 'USD' in request.session.currency %}
-                                                                $ {{ item.subproduct.product.price_usd|floatformat:2 }}
+                                                        {% if 'EUR' in request.session.currency %}
+                                                                € {{ item.subproduct.product.price_usd|floatformat:2 }}
                                                         {% else %}
-                                                                Rs {{ item.subproduct.product.price_usd }}
+                                                                £ {{ item.subproduct.product.price_usd }}
                                                         {% endif %}
                                                     </span>
                                                 </td>
@@ -109,10 +109,10 @@
                                                 
                                                 <td class="product-subtotal">
                                                     <span class="product-price-sub_total amount">
-                                                        {% if 'USD' in request.session.currency %}
-                                                                $ {{ item.total_price_usd|floatformat:2 }}
+                                                        {% if 'EUR' in request.session.currency %}
+                                                                € {{ item.total_price_usd|floatformat:2 }}
                                                         {% else %}
-                                                                Rs {{ item.total_price|floatformat:2 }}
+                                                                £ {{ item.total_price|floatformat:2 }}
                                                         {% endif %}
                                                     </span>
                                                 </td>
@@ -145,9 +145,9 @@
                                                 <th>Subtotal</th>
                                                 <td><span class="product-price-amount amount">
                                                     {% if 'USD' in request.session.currency %}
-                                                        ${{ total_cart_price_usd|floatformat:2 }}
+                                                        €{{ total_cart_price_usd|floatformat:2 }}
                                                     {% else %}
-                                                        Rs{{ total_cart_price|floatformat:2 }}
+                                                        £{{ total_cart_price|floatformat:2 }}
                                                     {% endif %} 
                                                 </span></td>
                                             </tr>
@@ -158,10 +158,10 @@
                                                         <li>
                                                             <input name="shipping_method[0]" data-index="0" id="shipping_method_0_legacy_flat_rate" value="legacy_flat_rate" class="shipping_method" checked="checked" type="radio">
                                                             <label for="shipping_method_0_legacy_flat_rate">Flat Rate: <span class="woocommerce-Price-amount amount">
-                                                                {% if 'USD' in request.session.currency %}
-                                                                    ${{ shipping_price_usd|floatformat:2 }}
+                                                                {% if 'EUR' in request.session.currency %}
+                                                                    €{{ shipping_price_usd|floatformat:2 }}
                                                                 {% else %}
-                                                                    Rs{{ shipping_price|floatformat:2 }}
+                                                                    £{{ shipping_price|floatformat:2 }}
                                                                 {% endif %}</span></label>
                                                         </li>
                                                         <li>
@@ -184,9 +184,9 @@
                                                 <th>Total</th>
                                                 <td><span class="product-price-amount amount">
                                                     {% if 'USD' in request.session.currency %}
-                                                        ${{ after_shipping_price_usd|floatformat:2 }}
+                                                        €{{ after_shipping_price_usd|floatformat:2 }}
                                                     {% else %}
-                                                        Rs{{ after_shipping_price|floatformat:2 }}
+                                                        £{{ after_shipping_price|floatformat:2 }}
                                                     {% endif %}
                                                  </span></td>
                                             </tr>

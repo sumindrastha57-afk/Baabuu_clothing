@@ -13,7 +13,7 @@
             <div class="d-flex gap-2">
                 <span class="badge bg-primary">Total Users: {{ total_users }}</span>
                 <span class="badge bg-success">With Purchases: {{ users_with_purchases }}</span>
-                <span class="badge bg-info">Total Revenue: Rs{{ total_revenue }}</span>
+                <span class="badge bg-info">Total Revenue: £{{ total_revenue }}</span>
             </div>
         </div>
 
@@ -82,7 +82,7 @@
                                                         <div class="small">
                                                             <div><strong>Orders:</strong> {{ user_stat.total_orders }}</div>
                                                             <div><strong>Items:</strong> {{ user_stat.total_items_purchased }}</div>
-                                                            <div><strong>Total Spent:</strong> Rs{{ user_stat.total_spent }}</div>
+                                                            <div><strong>Total Spent:</strong> £{{ user_stat.total_spent }}</div>
                                                         </div>
                                                     </div>
                                                 {% else %}
@@ -141,7 +141,7 @@
                                                             <ul class="list-unstyled">
                                                                 <li><strong>Total Orders:</strong> {{ user_stat.total_orders }}</li>
                                                                 <li><strong>Total Items:</strong> {{ user_stat.total_items_purchased }}</li>
-                                                                <li><strong>Total Spent:</strong> Rs{{ user_stat.total_spent }}</li>
+                                                                <li><strong>Total Spent:</strong> £{{ user_stat.total_spent }}</li>
                                                                 <li><strong>Unique Products:</strong> {{ user_stat.unique_products_count }}</li>
                                                             </ul>
                                                         </div>
@@ -157,7 +157,7 @@
                                                                         <small>
                                                                             <span class="badge bg-primary">Bought {{ product_data.times }} time{{ product_data.times|pluralize }}</span><br>
                                                                             <span>Quantity: {{ product_data.total_quantity }}</span><br>
-                                                                            <span>Amount: Rs{{ product_data.total_amount }}</span><br>
+                                                                            <span>Amount: £{{ product_data.total_amount }}</span><br>
                                                                             {% if product_data.last_purchased %}<span class="text-muted">Last: {{ product_data.last_purchased|date:"d M Y" }}</span>{% else %}<span class="text-muted">N/A</span>{% endif %}
                                                                         </small>
                                                                     </div>
@@ -217,9 +217,9 @@
                                                                                 {% endif %}
                                                                             </td>
                                                                             <td><strong>{{ purchase.quantity|default:"0" }}</strong></td>
-                                                                            <td>Rs{{ purchase.price|default:"0" }}</td>
+                                                                            <td>£{{ purchase.price|default:"0" }}</td>
                                                                             <td>
-                                                                                <strong>Rs
+                                                                                <strong>£
                                                                                 {% if purchase.quantity and purchase.price %}
                                                                                     {% widthratio purchase.quantity 1 purchase.price %}
                                                                                 {% else %}

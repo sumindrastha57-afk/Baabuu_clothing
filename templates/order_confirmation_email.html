@@ -132,7 +132,7 @@
         </div>
 
         <div class="total">
-            <p>Total Amount: Rs{{ total_amount }}</p>
+            <p>Total Amount: £{{ total_amount }}</p>
         </div>
 
         <div class="shipping-info">
@@ -148,7 +148,7 @@
         <div class="contact">
             <p>If you have any queries or need assistance, feel free to <a href="{% url "contact" %}">contact us</a>:</p>
             <p>Email:{{ items.0.order_id.address_id.email }} </p>
-            <p>Phone: +91 {{ items.0.order_id.address_id.phone_number }}</p>
+            <p>Phone: +1 {{ items.0.order_id.address_id.phone_number }}</p>
         </div>
     </div>
 </body>
